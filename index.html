@@ -2,13 +2,23 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>document.documentElement.className="js"</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cata de café · Hotel Dann Carlton</title>
 <meta name="description" content="Un viaje para tus sentidos. Lo que vivimos en la cata de café del Hotel Dann Carlton Bucaramanga con Xeridas Coffees.">
+<meta name="theme-color" content="#0a1d24">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cata de café · Un viaje para tus sentidos">
+<meta property="og:description" content="Lo que vivimos en la cata de café del Hotel Dann Carlton Bucaramanga con Xeridas Coffees.">
+<meta property="og:image" content="assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a1d24'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='%23e3c08a' font-family='serif' font-style='italic'%3Ec%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&family=Roboto+Condensed:ital,wght@0,300;0,400;0,500;0,700;1,400&family=Leckerli+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Leckerli+One&family=Oswald:wght@300..700&family=Roboto+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/estilos.css">
+<script src="fotos/fotos.js" defer></script>
+<script src="js/app.js" defer></script>
 </head>
 <body>
 
@@ -18,16 +28,16 @@
 <!-- ============ PORTADA ============ -->
 <header class="portada" id="inicio">
   <div class="colgantes" aria-hidden="true">
-    <div class="colgante colgante--bola" style="--largo:38vh">
+    <div class="colgante colgante--bola">
       <svg viewBox="0 0 120 150" class="adorno">
         <path d="M60 4 c-14 -2 -22 10 -10 14 M60 4 c14 -2 22 10 10 14" />
         <rect x="47" y="16" width="26" height="12" rx="2" />
         <circle cx="60" cy="86" r="56" />
         <path d="M8 66 h104 M8 106 h104" />
-        <g class="estrellitas"><path d="M24 86 l3 7 7 0 -6 4 3 7 -7 -4 -7 4 3 -7 -6 -4 7 0z" transform="translate(-4,-10) scale(.9)"/><path d="M24 86 l3 7 7 0 -6 4 3 7 -7 -4 -7 4 3 -7 -6 -4 7 0z" transform="translate(24,-10) scale(.9)"/><path d="M24 86 l3 7 7 0 -6 4 3 7 -7 -4 -7 4 3 -7 -6 -4 7 0z" transform="translate(52,-10) scale(.9)"/><path d="M24 86 l3 7 7 0 -6 4 3 7 -7 -4 -7 4 3 -7 -6 -4 7 0z" transform="translate(80,-10) scale(.9)"/></g>
+        <defs><path id="estrella" d="M0 0l3 7h7l-6 4 3 7-7-4-7 4 3-7-6-4h7z"/></defs><use href="#estrella" x="27" y="77"/><use href="#estrella" x="49" y="77"/><use href="#estrella" x="71" y="77"/><use href="#estrella" x="93" y="77"/>
       </svg>
     </div>
-    <div class="colgante colgante--arbol" style="--largo:20vh">
+    <div class="colgante colgante--arbol">
       <svg viewBox="0 0 120 170" class="adorno">
         <path d="M60 4 c-14 -2 -22 10 -10 14 M60 4 c14 -2 22 10 10 14" />
         <path d="M60 18 L30 70 Q60 78 90 70 Z" />
@@ -182,7 +192,7 @@
     <div class="rueda__lienzo revelar">
       <svg id="ruedaSvg" viewBox="-210 -210 420 420" role="group" aria-label="Rueda de sabores del café"></svg>
       <div class="rueda__centro">
-        <span class="rueda__cuenta" id="cuenta">0</span>
+        <span class="rueda__cuenta" id="cuenta" aria-live="polite">0</span>
         <span class="rueda__etiqueta">notas descubiertas</span>
       </div>
     </div>
@@ -190,7 +200,7 @@
       <p class="rueda__familia" id="familia">Elige una familia</p>
       <p class="rueda__descripcion" id="descripcion">Cada café tiene su propio mapa. Empieza por lo más evidente: ¿es frutal, dulce, achocolatado?</p>
       <div class="notas" id="notas"></div>
-      <p class="rueda__medalla" id="medalla" hidden></p>
+      <p class="rueda__medalla" id="medalla" aria-live="polite" hidden></p>
     </div>
   </div>
 </section>
@@ -264,7 +274,7 @@
   <div class="calculadora revelar">
     <div class="calculadora__tazas">
       <label for="tazas">¿Cuántas tazas?</label>
-      <input type="range" id="tazas" min="1" max="8" value="2">
+      <input type="range" id="tazas" min="1" max="8" value="2" aria-valuetext="2 tazas">
       <div class="tazas-dibujo" id="tazasDibujo" aria-hidden="true"></div>
     </div>
     <div class="calculadora__perfil" role="radiogroup" aria-label="Intensidad">
@@ -303,22 +313,21 @@
   <p class="cierre__texto revelar">Nos vemos en la próxima taza.</p>
   <span class="separador revelar"></span>
   <div class="logos revelar">
-    <img src="assets/logos/dann-carlton.svg" alt="Hotel Dann Carlton Bucaramanga" class="logo logo--dann">
-    <img src="assets/logos/xeridas.svg" alt="Xeridas Coffees" class="logo logo--xeridas">
+    <img src="assets/logos/dann-carlton.svg" alt="Hotel Dann Carlton Bucaramanga" class="logo logo--dann" width="1733" height="1163" loading="lazy" decoding="async">
+    <img src="assets/logos/xeridas.svg" alt="Xeridas Coffees" class="logo logo--xeridas" width="824" height="1137" loading="lazy" decoding="async">
   </div>
   <p class="cierre__hotel">Hotel <b>Dann Carlton</b> Bucaramanga</p>
   <p class="cierre__direccion">Calle 47 #28-83 · Bucaramanga</p>
 </footer>
 
 <!-- visor de fotos -->
-<div class="visor" id="visor" hidden>
+<div class="visor" id="visor" role="dialog" aria-modal="true" aria-label="Foto ampliada" hidden>
   <button class="visor__cerrar" aria-label="Cerrar">×</button>
   <button class="visor__flecha visor__flecha--izq" aria-label="Anterior">‹</button>
-  <figure class="visor__foto foto"><img alt=""><figcaption></figcaption></figure>
+  <figure class="visor__foto foto"><img alt="Foto ampliada"><figcaption></figcaption></figure>
   <button class="visor__flecha visor__flecha--der" aria-label="Siguiente">›</button>
+  <p class="visor__contador" aria-live="polite"></p>
 </div>
 
-<script src="fotos/fotos.js"></script>
-<script src="js/app.js"></script>
 </body>
 </html>

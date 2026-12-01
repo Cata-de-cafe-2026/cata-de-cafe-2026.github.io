@@ -1,0 +1,15 @@
+{
+  "name": "cata-de-cafe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fotos": "node scripts/fotos.mjs",
+    "build": "node scripts/fotos.mjs && node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node --test --test-reporter=spec tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "sharp": "0.33.5",
+    "svgo": "3.3.2"
+  }
+}

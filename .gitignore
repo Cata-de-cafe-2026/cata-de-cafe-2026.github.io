@@ -1,0 +1,3 @@
+node_modules/
+# fotos originales (pesadas): solo se publican las versiones optimizadas de fotos/web/
+fotos/originales/

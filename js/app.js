@@ -2,76 +2,118 @@
   "use strict";
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => [...c.querySelectorAll(s)];
-  const FOTOS = Array.isArray(window.FOTOS) ? window.FOTOS : [];
+  const FOTOS = Array.isArray(window.FOTOS) ? window.FOTOS.filter(f => f && f.src) : [];
   const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* ---------- fotos ---------- */
-  const iconoTaza = '<svg viewBox="0 0 48 48"><path d="M8 20h26v8a12 12 0 0 1-12 12h-2A12 12 0 0 1 8 28z"/><path d="M34 23h3a5 5 0 0 1 0 10h-4"/><path d="M17 8c-2 3 2 5 0 8M24 6c-2 3 2 5 0 8"/></svg>';
+  /* ================= FOTOS ================= */
+  const TAZA = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 20h26v8a12 12 0 0 1-12 12h-2A12 12 0 0 1 8 28z"/><path d="M34 23h3a5 5 0 0 1 0 10h-4"/><path d="M17 8c-2 3 2 5 0 8M24 6c-2 3 2 5 0 8"/></svg>';
 
-  function llenarFoto(fig, foto, i) {
-    fig.innerHTML = "";
-    if (foto && foto.src) {
-      const img = new Image();
-      img.loading = "lazy";
-      img.decoding = "async";
-      img.src = foto.src;
-      img.alt = foto.pie || "Momento de la cata de café";
-      fig.appendChild(img);
-      if (foto.pie && !fig.closest(".momento")) {
-        const cap = document.createElement("figcaption");
-        cap.textContent = foto.pie;
-        fig.appendChild(cap);
-      }
-      img.onerror = () => { fig.classList.add("foto--vacia"); fig.innerHTML = `<span class="vacia">${iconoTaza}No se encontró ${foto.src}</span>`; };
-    } else {
-      fig.classList.add("foto--vacia");
-      fig.innerHTML = `<span class="vacia">${iconoTaza}Foto ${i + 1}</span>`;
+  function vacia(fig, texto) {
+    fig.classList.add("foto--vacia");
+    if ("i" in fig.dataset) { delete fig.dataset.i; fig.removeAttribute("role"); fig.removeAttribute("aria-label"); fig.removeAttribute("tabindex"); }
+    fig.style.backgroundImage = "";
+    fig.innerHTML = `<span class="vacia">${TAZA}${texto}</span>`;
+  }
+
+  // sizes: cuánto ocupa la foto en pantalla, para que el navegador baje la variante justa
+  function llenarFoto(fig, foto, n, { sizes = "(max-width: 760px) 50vw, 33vw", prioridad = false, pie = true } = {}) {
+    if (!foto) return vacia(fig, `Foto ${n + 1}`);
+    if (foto.lqip) fig.style.backgroundImage = `url("${foto.lqip}")`;
+    const img = document.createElement("img");
+    img.decoding = "async";
+    img.loading = prioridad ? "eager" : "lazy";
+    img.alt = foto.pie || `Momento de la cata de café, foto ${n + 1}`;
+    if (foto.w && foto.h) { img.width = foto.w; img.height = foto.h; }
+    if (foto.srcset) { img.srcset = foto.srcset; img.sizes = sizes; }
+    img.addEventListener("load", () => img.classList.add("cargada"), { once: true });
+    img.addEventListener("error", () => vacia(fig, `No se encontró<br>${foto.src.replace(/[<>&"]/g, "")}`), { once: true });
+    img.src = foto.src;
+    fig.replaceChildren(img);
+    if (pie && foto.pie) {
+      const cap = document.createElement("figcaption");
+      cap.textContent = foto.pie;
+      fig.append(cap);
     }
   }
 
   $$("[data-foto]").forEach(fig => {
-    const i = +fig.dataset.foto;
-    if (!FOTOS.length) return llenarFoto(fig, null, i);
-    // si hay menos fotos que espacios, se reutilizan en ciclo
-    llenarFoto(fig, FOTOS[i % FOTOS.length], i);
+    const n = +fig.dataset.foto;
+    const panorama = !!fig.closest(".momento");
+    llenarFoto(fig, FOTOS.length ? FOTOS[n % FOTOS.length] : null, n, {
+      sizes: panorama ? "100vw" : fig.classList.contains("foto--alta") ? "(max-width: 760px) 100vw, 38vw" : undefined,
+      pie: !panorama,
+    });
   });
 
+  /* galería (un solo listener para todas las fotos) */
   const grid = $("#galeriaGrid");
-  const lista = FOTOS.length ? FOTOS : Array.from({ length: 6 }, () => null);
-  lista.forEach((foto, i) => {
+  const frag = document.createDocumentFragment();
+  (FOTOS.length ? FOTOS : Array(6).fill(null)).forEach((foto, i) => {
     const fig = document.createElement("figure");
     fig.className = "foto revelar";
-    fig.tabIndex = foto ? 0 : -1;
-    llenarFoto(fig, foto, i);
     if (foto) {
-      fig.addEventListener("click", () => abrirVisor(i));
-      fig.addEventListener("keydown", e => { if (e.key === "Enter") abrirVisor(i); });
+      fig.tabIndex = 0;
+      fig.dataset.i = i;
+      fig.setAttribute("role", "button");
+      fig.setAttribute("aria-label", `Ver foto ${i + 1} en grande`);
     }
-    grid.appendChild(fig);
+    llenarFoto(fig, foto, i, { sizes: "(max-width: 480px) 50vw, (max-width: 1024px) 33vw, 290px" });
+    frag.append(fig);
   });
+  grid.append(frag);
+  const abrirDesde = e => {
+    const fig = e.target.closest("[data-i]");
+    if (fig && (e.type === "click" || e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirVisor(+fig.dataset.i, fig); }
+  };
+  grid.addEventListener("click", abrirDesde);
+  grid.addEventListener("keydown", abrirDesde);
 
-  /* visor */
+  /* ================= VISOR ================= */
   const visor = $("#visor");
-  let actual = 0;
+  const vImg = $("img", visor), vCap = $("figcaption", visor), vCont = $(".visor__contador", visor);
+  let actual = 0, origen = null;
+
   function mostrar(i) {
     actual = (i + FOTOS.length) % FOTOS.length;
     const f = FOTOS[actual];
-    $("img", visor).src = f.src;
-    $("img", visor).alt = f.pie || "";
-    $("figcaption", visor).textContent = f.pie || "";
-    $("figcaption", visor).hidden = !f.pie;
+    vImg.removeAttribute("srcset");
+    if (f.srcset) { vImg.srcset = f.srcset; vImg.sizes = "100vw"; }
+    vImg.src = f.src;
+    vImg.alt = f.pie || `Foto ${actual + 1}`;
+    vCap.textContent = f.pie || "";
+    vCap.hidden = !f.pie;
+    vCont.textContent = `${actual + 1} / ${FOTOS.length}`;
+    // precarga la siguiente
+    const sig = FOTOS[(actual + 1) % FOTOS.length];
+    if (sig && sig !== f) { const p = new Image(); if (sig.srcset) { p.srcset = sig.srcset; p.sizes = "100vw"; } p.src = sig.src; }
   }
-  function abrirVisor(i) { mostrar(i); visor.hidden = false; document.body.style.overflow = "hidden"; $(".visor__cerrar").focus(); }
-  function cerrarVisor() { visor.hidden = true; document.body.style.overflow = ""; }
-  $(".visor__cerrar").onclick = cerrarVisor;
-  $(".visor__flecha--izq").onclick = () => mostrar(actual - 1);
-  $(".visor__flecha--der").onclick = () => mostrar(actual + 1);
-  visor.addEventListener("click", e => { if (e.target === visor) cerrarVisor(); });
-  addEventListener("keydown", e => {
+  function abrirVisor(i, desde) {
+    origen = desde || document.activeElement;
+    mostrar(i);
+    visor.hidden = false;
+    document.documentElement.style.overflow = "hidden";
+    $(".visor__cerrar", visor).focus();
+  }
+  function cerrarVisor() {
+    visor.hidden = true;
+    document.documentElement.style.overflow = "";
+    origen?.focus?.();
+  }
+  visor.addEventListener("click", e => {
+    if (e.target === visor || e.target.closest(".visor__cerrar")) cerrarVisor();
+    else if (e.target.closest(".visor__flecha--izq")) mostrar(actual - 1);
+    else if (e.target.closest(".visor__flecha--der")) mostrar(actual + 1);
+  });
+  document.addEventListener("keydown", e => {
     if (visor.hidden) return;
     if (e.key === "Escape") cerrarVisor();
-    if (e.key === "ArrowLeft") mostrar(actual - 1);
-    if (e.key === "ArrowRight") mostrar(actual + 1);
+    else if (e.key === "ArrowLeft") mostrar(actual - 1);
+    else if (e.key === "ArrowRight") mostrar(actual + 1);
+    else if (e.key === "Tab") { // mantener el foco dentro del visor
+      const b = $$("button", visor), [pri, ult] = [b[0], b[b.length - 1]];
+      if (e.shiftKey && document.activeElement === pri) { e.preventDefault(); ult.focus(); }
+      else if (!e.shiftKey && document.activeElement === ult) { e.preventDefault(); pri.focus(); }
+    }
   });
   let toqueX = null;
   visor.addEventListener("touchstart", e => { toqueX = e.touches[0].clientX; }, { passive: true });
@@ -80,203 +122,203 @@
     const dx = e.changedTouches[0].clientX - toqueX;
     if (Math.abs(dx) > 50) mostrar(actual + (dx < 0 ? 1 : -1));
     toqueX = null;
-  });
+  }, { passive: true });
 
-  /* ---------- revelado al hacer scroll ---------- */
+  /* ================= SCROLL ================= */
   const obs = new IntersectionObserver(entradas => {
-    entradas.forEach(en => { if (en.isIntersecting) { en.target.classList.add("visible"); obs.unobserve(en.target); } });
-  }, { threshold: .15, rootMargin: "0px 0px -40px 0px" });
-  $$(".revelar, .linea li").forEach((el, i) => {
-    if (el.closest(".portada")) el.style.transitionDelay = (i * .12) + "s";
-    obs.observe(el);
-  });
+    for (const en of entradas) if (en.isIntersecting) { en.target.classList.add("visible"); obs.unobserve(en.target); }
+  }, { threshold: .12, rootMargin: "0px 0px -40px 0px" });
+  $$(".portada .revelar").forEach((el, i) => { el.style.transitionDelay = i * .12 + "s"; });
+  $$(".revelar, .linea li").forEach(el => obs.observe(el));
 
   /* índice lateral */
   const enlaces = $$(".indice a");
-  const secciones = enlaces.map(a => $(a.getAttribute("href")));
   const obsIndice = new IntersectionObserver(entradas => {
-    entradas.forEach(en => {
-      if (en.isIntersecting) {
-        enlaces.forEach(a => a.classList.toggle("activo", a.getAttribute("href") === "#" + en.target.id));
-      }
-    });
+    for (const en of entradas) if (en.isIntersecting)
+      enlaces.forEach(a => a.classList.toggle("activo", a.hash === "#" + en.target.id));
   }, { rootMargin: "-45% 0px -50% 0px" });
-  secciones.forEach(s => s && obsIndice.observe(s));
+  enlaces.forEach(a => { const s = $(a.hash); if (s) obsIndice.observe(s); });
 
-  /* parallax de los momentos */
-  const momentos = $$(".momento");
-  function parallax() {
-    const h = innerHeight;
-    momentos.forEach(m => {
-      const r = m.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > h) return;
-      const p = (r.top + r.height / 2 - h / 2) / h;
-      m.style.setProperty("--parallax", (p * -60).toFixed(1) + "px");
+  /* parallax: solo calcula los momentos visibles y una vez por frame */
+  if (!reducido) {
+    const visibles = new Set();
+    let pendiente = false;
+    const parallax = () => {
+      pendiente = false;
+      const h = innerHeight;
+      for (const m of visibles) {
+        const r = m.getBoundingClientRect();
+        m.style.setProperty("--parallax", ((r.top + r.height / 2 - h / 2) / h * -60).toFixed(1) + "px");
+      }
+    };
+    const pedir = () => { if (!pendiente && visibles.size) { pendiente = true; requestAnimationFrame(parallax); } };
+    const obsMom = new IntersectionObserver(entradas => {
+      for (const en of entradas) en.isIntersecting ? visibles.add(en.target) : visibles.delete(en.target);
+      pedir();
     });
+    $$(".momento").forEach(m => obsMom.observe(m));
+    addEventListener("scroll", pedir, { passive: true });
   }
-  if (!reducido) { addEventListener("scroll", parallax, { passive: true }); parallax(); }
 
-  /* ---------- tarjetas ---------- */
-  $$(".tarjeta").forEach(t => t.addEventListener("click", () => {
-    t.setAttribute("aria-pressed", t.getAttribute("aria-pressed") === "true" ? "false" : "true");
-  }));
+  /* ================= TARJETAS ================= */
+  $(".tarjetas").addEventListener("click", e => {
+    const t = e.target.closest(".tarjeta");
+    if (t) t.setAttribute("aria-pressed", t.getAttribute("aria-pressed") !== "true");
+  });
 
-  /* ---------- rueda de sabores ---------- */
+  /* ================= RUEDA DE SABORES ================= */
   const FAMILIAS = [
-    { n: "Frutal", c: "#c9875f", d: "Frutas rojas, de hueso o tropicales. Muy típico de los cafés de altura.", notas: ["Fresa", "Mora", "Cereza", "Durazno", "Mango", "Uva"] },
-    { n: "Cítrico", c: "#e6c36c", d: "La acidez brillante que se siente en los costados de la lengua.", notas: ["Limón", "Mandarina", "Naranja", "Toronja"] },
-    { n: "Floral", c: "#d9b9a4", d: "Aromas delicados que se sienten sobre todo en la nariz.", notas: ["Jazmín", "Azahar", "Rosa", "Manzanilla"] },
-    { n: "Dulce", c: "#e3c08a", d: "El dulzor natural del grano: nada de azúcar añadida.", notas: ["Panela", "Caramelo", "Miel", "Vainilla", "Melaza"] },
-    { n: "Chocolate", c: "#9b6b4b", d: "Del cacao amargo al chocolate con leche. Un clásico colombiano.", notas: ["Cacao", "Chocolate oscuro", "Chocolate con leche"] },
-    { n: "Nueces", c: "#b98f62", d: "Notas tostadas y redondas que le dan calidez a la taza.", notas: ["Almendra", "Avellana", "Maní", "Nuez"] },
-    { n: "Especiado", c: "#a8754e", d: "Especias cálidas, perfectas para una mañana de diciembre.", notas: ["Canela", "Clavo", "Nuez moscada", "Pimienta"] },
-    { n: "Herbal", c: "#8fa585", d: "Notas verdes y frescas, como una hierba recién cortada.", notas: ["Hierbabuena", "Té negro", "Hierba fresca"] },
-  ];
+    ["Frutal", "#c9875f", "Frutas rojas, de hueso o tropicales. Muy típico de los cafés de altura.", "Fresa,Mora,Cereza,Durazno,Mango,Uva"],
+    ["Cítrico", "#e6c36c", "La acidez brillante que se siente en los costados de la lengua.", "Limón,Mandarina,Naranja,Toronja"],
+    ["Floral", "#d9b9a4", "Aromas delicados que se sienten sobre todo en la nariz.", "Jazmín,Azahar,Rosa,Manzanilla"],
+    ["Dulce", "#e3c08a", "El dulzor natural del grano: nada de azúcar añadida.", "Panela,Caramelo,Miel,Vainilla,Melaza"],
+    ["Chocolate", "#9b6b4b", "Del cacao amargo al chocolate con leche. Un clásico colombiano.", "Cacao,Chocolate oscuro,Chocolate con leche"],
+    ["Nueces", "#b98f62", "Notas tostadas y redondas que le dan calidez a la taza.", "Almendra,Avellana,Maní,Nuez"],
+    ["Especiado", "#a8754e", "Especias cálidas, perfectas para una mañana de diciembre.", "Canela,Clavo,Nuez moscada,Pimienta"],
+    ["Herbal", "#8fa585", "Notas verdes y frescas, como una hierba recién cortada.", "Hierbabuena,Té negro,Hierba fresca"],
+  ].map(([n, c, d, notas]) => ({ n, c, d, notas: notas.split(",") }));
   const TOTAL = FAMILIAS.reduce((s, f) => s + f.notas.length, 0);
   const elegidas = new Set();
   const svg = $("#ruedaSvg");
-  const NS = "http://www.w3.org/2000/svg";
-  const R1 = 92, R2 = 196, paso = 2 * Math.PI / FAMILIAS.length;
-  const punto = (r, a) => [r * Math.sin(a), -r * Math.cos(a)];
+  const R1 = 92, R2 = 196, PASO = 2 * Math.PI / FAMILIAS.length;
+  const pt = (r, a) => `${(r * Math.sin(a)).toFixed(2)},${(-r * Math.cos(a)).toFixed(2)}`;
 
-  [R1 - 8, R2 + 10].forEach(r => {
-    const c = document.createElementNS(NS, "circle");
-    c.setAttribute("r", r); c.setAttribute("class", "anillo"); svg.appendChild(c);
-  });
-  FAMILIAS.forEach((f, i) => {
-    const a0 = i * paso + .012, a1 = (i + 1) * paso - .012;
-    const [x0, y0] = punto(R2, a0), [x1, y1] = punto(R2, a1), [x2, y2] = punto(R1, a1), [x3, y3] = punto(R1, a0);
-    const g = document.createElementNS(NS, "g");
-    g.setAttribute("class", "sector");
-    g.setAttribute("tabindex", "0");
-    g.setAttribute("role", "button");
-    g.setAttribute("aria-label", f.n);
-    const p = document.createElementNS(NS, "path");
-    p.setAttribute("d", `M${x0},${y0} A${R2},${R2} 0 0 1 ${x1},${y1} L${x2},${y2} A${R1},${R1} 0 0 0 ${x3},${y3} Z`);
-    p.setAttribute("fill", f.c);
-    const am = (a0 + a1) / 2, [tx, ty] = punto((R1 + R2) / 2, am);
-    let rot = am * 180 / Math.PI;
-    if (rot > 90 && rot < 270) rot += 180;
-    const t = document.createElementNS(NS, "text");
-    t.setAttribute("x", tx); t.setAttribute("y", ty);
-    t.setAttribute("text-anchor", "middle"); t.setAttribute("dominant-baseline", "middle");
-    t.setAttribute("transform", `rotate(${rot} ${tx} ${ty})`);
-    t.textContent = f.n;
-    g.append(p, t);
-    g.addEventListener("click", () => elegirFamilia(i));
-    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); elegirFamilia(i); } });
-    svg.appendChild(g);
-  });
+  svg.innerHTML = `<circle class="anillo" r="${R1 - 8}"/><circle class="anillo" r="${R2 + 10}"/>` +
+    FAMILIAS.map((f, i) => {
+      const a0 = i * PASO + .012, a1 = (i + 1) * PASO - .012, am = (a0 + a1) / 2;
+      const [tx, ty] = pt((R1 + R2) / 2, am).split(",");
+      let rot = am * 180 / Math.PI; if (rot > 90 && rot < 270) rot += 180;
+      return `<g class="sector" data-i="${i}" tabindex="0" role="button" aria-label="${f.n}">` +
+        `<path fill="${f.c}" d="M${pt(R2, a0)}A${R2},${R2} 0 0 1 ${pt(R2, a1)}L${pt(R1, a1)}A${R1},${R1} 0 0 0 ${pt(R1, a0)}Z"/>` +
+        `<text x="${tx}" y="${ty}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${rot.toFixed(1)} ${tx} ${ty})">${f.n}</text></g>`;
+    }).join("");
 
+  const sectores = $$(".sector", svg);
+  const elegirDesde = e => {
+    const g = e.target.closest(".sector");
+    if (g && (e.type === "click" || e.key === "Enter" || e.key === " ")) { e.preventDefault(); elegirFamilia(+g.dataset.i); }
+  };
+  svg.addEventListener("click", elegirDesde);
+  svg.addEventListener("keydown", elegirDesde);
+
+  const notasEl = $("#notas"), cuentaEl = $("#cuenta"), medallaEl = $("#medalla");
   function elegirFamilia(i) {
     const f = FAMILIAS[i];
-    $$(".sector", svg).forEach((g, j) => g.classList.toggle("activo", j === i));
+    sectores.forEach((g, j) => { g.classList.toggle("activo", j === i); g.setAttribute("aria-pressed", j === i); });
     svg.classList.add("hay-activo");
     $("#familia").textContent = f.n;
     $("#familia").style.color = f.c;
     $("#descripcion").textContent = f.d;
-    const cont = $("#notas");
-    cont.innerHTML = "";
-    f.notas.forEach((n, k) => {
-      const b = document.createElement("button");
-      b.className = "nota";
-      b.textContent = n;
-      b.style.animationDelay = (k * .05) + "s";
-      b.setAttribute("aria-pressed", elegidas.has(n));
-      b.onclick = () => {
-        elegidas.has(n) ? elegidas.delete(n) : elegidas.add(n);
-        b.setAttribute("aria-pressed", elegidas.has(n));
-        actualizarCuenta();
-      };
-      cont.appendChild(b);
-    });
+    notasEl.innerHTML = f.notas.map((n, k) =>
+      `<button class="nota" type="button" aria-pressed="${elegidas.has(n)}" style="animation-delay:${k * .05}s">${n}</button>`).join("");
   }
-  function actualizarCuenta() {
-    const c = $("#cuenta");
-    c.textContent = elegidas.size;
-    c.classList.remove("pulso"); void c.offsetWidth; c.classList.add("pulso");
-    const m = $("#medalla");
-    const n = elegidas.size;
-    let txt = "";
-    if (n >= 12) txt = "Paladar de catador profesional. ¡Impresionante!";
-    else if (n >= 7) txt = "Tienes un paladar curioso y entrenado.";
-    else if (n >= 3) txt = "¡Vas muy bien! Cada taza te enseñará algo nuevo.";
-    m.hidden = !txt;
-    m.textContent = txt ? `${txt} (${n} de ${TOTAL} notas)` : "";
-  }
-
-  /* ---------- procesos ---------- */
-  const PROCESOS = {
-    lavado: { t: "Lavado", d: "Se retira la pulpa y el mucílago con agua antes de secar el grano. Es el proceso tradicional en Colombia: da tazas limpias, brillantes y con una acidez muy clara.", m: { Acidez: 85, Dulzor: 60, Cuerpo: 55, "Notas frutales": 45 } },
-    honey: { t: "Honey", d: "Se quita la pulpa pero se deja secar el grano con parte de su mucílago, esa capa pegajosa que parece miel. El resultado es más dulce y redondo.", m: { Acidez: 65, Dulzor: 85, Cuerpo: 70, "Notas frutales": 65 } },
-    natural: { t: "Natural", d: "La cereza entera se seca al sol con el grano adentro. El fruto le transfiere sus azúcares: tazas intensas, con mucho cuerpo y notas a fruta madura.", m: { Acidez: 50, Dulzor: 90, Cuerpo: 85, "Notas frutales": 95 } },
-  };
-  const medidores = $("#medidores");
-  Object.keys(PROCESOS.lavado.m).forEach(k => {
-    medidores.insertAdjacentHTML("beforeend",
-      `<div class="medidor"><div class="medidor__fila"><span>${k}</span><span data-v="${k}"></span></div><div class="medidor__barra"><i data-b="${k}" style="width:0"></i></div></div>`);
+  notasEl.addEventListener("click", e => {
+    const b = e.target.closest(".nota");
+    if (!b) return;
+    const n = b.textContent;
+    elegidas.has(n) ? elegidas.delete(n) : elegidas.add(n);
+    b.setAttribute("aria-pressed", elegidas.has(n));
+    const c = elegidas.size;
+    cuentaEl.textContent = c;
+    cuentaEl.classList.remove("pulso"); void cuentaEl.offsetWidth; cuentaEl.classList.add("pulso");
+    const txt = c >= 12 ? "Paladar de catador profesional. ¡Impresionante!"
+      : c >= 7 ? "Tienes un paladar curioso y entrenado."
+      : c >= 3 ? "¡Vas muy bien! Cada taza te enseñará algo nuevo." : "";
+    medallaEl.hidden = !txt;
+    medallaEl.textContent = txt && `${txt} (${c} de ${TOTAL} notas)`;
   });
+
+  /* ================= PROCESOS ================= */
+  const PROCESOS = {
+    lavado: ["Lavado", "Se retira la pulpa y el mucílago con agua antes de secar el grano. Es el proceso tradicional en Colombia: da tazas limpias, brillantes y con una acidez muy clara.", [85, 60, 55, 45]],
+    honey: ["Honey", "Se quita la pulpa pero se deja secar el grano con parte de su mucílago, esa capa pegajosa que parece miel. El resultado es más dulce y redondo.", [65, 85, 70, 65]],
+    natural: ["Natural", "La cereza entera se seca al sol con el grano adentro. El fruto le transfiere sus azúcares: tazas intensas, con mucho cuerpo y notas a fruta madura.", [50, 90, 85, 95]],
+  };
+  const EJES = ["Acidez", "Dulzor", "Cuerpo", "Notas frutales"];
+  const medidores = $("#medidores");
+  medidores.innerHTML = EJES.map(k =>
+    `<div class="medidor"><div class="medidor__fila"><span>${k}</span><span></span></div><div class="medidor__barra"><i></i></div></div>`).join("");
+  const filas = $$(".medidor", medidores).map(m => [m.querySelector(".medidor__fila span:last-child"), m.querySelector("i")]);
+  const botonesProceso = $$(".procesos__botones button");
   function elegirProceso(clave) {
-    const p = PROCESOS[clave];
-    $$(".procesos__botones button").forEach(b => b.setAttribute("aria-selected", b.dataset.proceso === clave));
-    $("#procesoTitulo").textContent = p.t;
-    $("#procesoTexto").textContent = p.d;
-    Object.entries(p.m).forEach(([k, v]) => {
-      medidores.querySelector(`[data-b="${k}"]`).style.width = v + "%";
-      medidores.querySelector(`[data-v="${k}"]`).textContent = v >= 80 ? "Alto" : v >= 60 ? "Medio" : "Suave";
+    const [t, d, vals] = PROCESOS[clave];
+    botonesProceso.forEach(b => b.setAttribute("aria-selected", b.dataset.proceso === clave));
+    $("#procesoTitulo").textContent = t;
+    $("#procesoTexto").textContent = d;
+    vals.forEach((v, k) => {
+      filas[k][1].style.transform = `scaleX(${v / 100})`;
+      filas[k][0].textContent = v >= 80 ? "Alto" : v >= 60 ? "Medio" : "Suave";
     });
   }
-  $$(".procesos__botones button").forEach(b => b.onclick = () => elegirProceso(b.dataset.proceso));
+  $(".procesos__botones").addEventListener("click", e => { const b = e.target.closest("button"); if (b) elegirProceso(b.dataset.proceso); });
   elegirProceso("lavado");
 
-  /* ---------- calculadora ---------- */
+  /* ================= CALCULADORA ================= */
   const ML_TAZA = 180;
   let ratio = 15;
-  const tazaSvg = '<svg viewBox="0 0 48 48"><path class="vapor" d="M19 10c-2 3 2 5 0 8M26 8c-2 3 2 5 0 8"/><path d="M8 22h26v6a12 12 0 0 1-12 12h-2A12 12 0 0 1 8 28z"/><path d="M34 24h3a4.5 4.5 0 0 1 0 9h-4"/><path d="M5 43h34"/></svg>';
+  const TAZA_VAPOR = '<svg viewBox="0 0 48 48"><path class="vapor" d="M19 10c-2 3 2 5 0 8M26 8c-2 3 2 5 0 8"/><path d="M8 22h26v6a12 12 0 0 1-12 12h-2A12 12 0 0 1 8 28z"/><path d="M34 24h3a4.5 4.5 0 0 1 0 9h-4"/><path d="M5 43h34"/></svg>';
+  const tazasIn = $("#tazas"), dibujo = $("#tazasDibujo"), aguaEl = $("#agua"), gramosEl = $("#gramos");
+  const perfil = $(".calculadora__perfil");
   function calcular() {
-    const n = +$("#tazas").value;
-    const agua = n * ML_TAZA;
-    $("#agua").textContent = agua;
-    $("#gramos").textContent = Math.round(agua / ratio);
-    const d = $("#tazasDibujo");
-    if (d.children.length !== n) d.innerHTML = tazaSvg.repeat(n);
+    const n = +tazasIn.value, agua = n * ML_TAZA;
+    aguaEl.textContent = agua;
+    gramosEl.textContent = Math.round(agua / ratio);
+    tazasIn.setAttribute("aria-valuetext", `${n} ${n === 1 ? "taza" : "tazas"}`);
+    while (dibujo.children.length < n) dibujo.insertAdjacentHTML("beforeend", TAZA_VAPOR);
+    while (dibujo.children.length > n) dibujo.lastElementChild.remove();
   }
-  $("#tazas").addEventListener("input", calcular);
-  $$(".calculadora__perfil button").forEach(b => b.onclick = () => {
-    $$(".calculadora__perfil button").forEach(x => x.setAttribute("aria-checked", x === b));
+  tazasIn.addEventListener("input", calcular);
+  perfil.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    $$("button", perfil).forEach(x => x.setAttribute("aria-checked", x === b));
     ratio = +b.dataset.ratio;
     calcular();
   });
   calcular();
 
-  /* ---------- destellos dorados (bokeh) ---------- */
-  const cv = $("#destellos"), ctx = cv.getContext("2d");
-  let W, H, puntos = [];
+  /* ================= DESTELLOS DORADOS =================
+     Un solo sprite pre-renderizado (en vez de un degradado por partícula y por frame),
+     menos partículas en pantallas pequeñas y pausa cuando la pestaña no está visible. */
+  const cv = $("#destellos"), ctx = cv.getContext("2d", { alpha: true });
+  const sprite = document.createElement("canvas");
+  sprite.width = sprite.height = 64;
+  {
+    const s = sprite.getContext("2d"), g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(245,214,150,1)"); g.addColorStop(.25, "rgba(245,214,150,.55)"); g.addColorStop(1, "rgba(245,214,150,0)");
+    s.fillStyle = g; s.fillRect(0, 0, 64, 64);
+  }
+  let W = 0, H = 0, puntos = [], raf = 0;
   function medir() {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    if (W === innerWidth && Math.abs(H - innerHeight) < 120) return; // ignora la barra del navegador móvil
     W = innerWidth; H = innerHeight;
-    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(90, W * H / 16000));
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(Math.min(W < 760 ? 34 : 80, W * H / 16000));
     puntos = Array.from({ length: n }, () => ({
       x: Math.random() * W, y: Math.random() * H,
       r: Math.random() < .12 ? 2 + Math.random() * 3.5 : .5 + Math.random() * 1.4,
-      v: .08 + Math.random() * .25, f: Math.random() * Math.PI * 2, s: .005 + Math.random() * .02,
+      v: .08 + Math.random() * .25, f: Math.random() * 6.28, s: .005 + Math.random() * .02,
     }));
   }
   function dibujar() {
     ctx.clearRect(0, 0, W, H);
     for (const p of puntos) {
       p.f += p.s; p.y -= p.v; p.x += Math.sin(p.f) * .15;
-      if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W; }
-      const a = .25 + Math.sin(p.f) * .25 + .25;
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3);
-      g.addColorStop(0, `rgba(245,214,150,${a})`);
-      g.addColorStop(1, "rgba(245,214,150,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3, 0, Math.PI * 2); ctx.fill();
+      if (p.y < -12) { p.y = H + 12; p.x = Math.random() * W; }
+      const d = p.r * 6;
+      ctx.globalAlpha = .5 + Math.sin(p.f) * .25;
+      ctx.drawImage(sprite, p.x - d / 2, p.y - d / 2, d, d);
     }
-    if (!reducido) requestAnimationFrame(dibujar);
+    raf = reducido ? 0 : requestAnimationFrame(dibujar);
   }
   medir(); dibujar();
-  addEventListener("resize", medir);
+  let tRes;
+  addEventListener("resize", () => { clearTimeout(tRes); tRes = setTimeout(() => { medir(); if (reducido) dibujar(); }, 150); });
+  document.addEventListener("visibilitychange", () => {
+    if (reducido) return;
+    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
+    else if (!raf) dibujar();
+  });
 })();
