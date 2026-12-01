@@ -10,7 +10,7 @@
   TODAS las fotos aparecen además en la galería final.
 
   Para las fotos de pantalla completa (3 y 8) elige fotos horizontales.
-  No hace falta editarlas: la página les aplica la "capa de café"
+  No hace falta editarlas: la página les aplica un filtro de color cálido
   automáticamente (tono cálido, menos exposición, grano y viñeta).
 */
 window.FOTOS = [

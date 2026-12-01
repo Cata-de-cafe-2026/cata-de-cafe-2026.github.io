@@ -8,7 +8,7 @@ Página web interactiva para entregar al cliente las fotos de la cata dentro de 
    `{ src: "fotos/01.jpg", pie: "La mesa lista en el Salón Versalles" },`
 3. Las fotos 4 y 9 de la lista van a pantalla completa: elige fotos horizontales.
 
-No hace falta editar las fotos: la página les aplica una "capa de café" (menos exposición, tono cálido, grano y viñeta)
+No hace falta editar las fotos: la página les aplica un filtro de color cálido (menos exposición, tono cálido, grano y viñeta)
 para que las fotos sobreexpuestas se vean intencionales.
 
 ## Ver la página

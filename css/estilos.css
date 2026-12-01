@@ -185,7 +185,7 @@ main, header, footer { position: relative; z-index: 1; }
 .encabezado h2 .guion { font-size: 1.22em; display: inline-block; transform: translateY(.06em); }
 .bajada { color: var(--texto-suave); font-size: 1.12rem; margin: 16px auto 0; max-width: 600px; }
 
-/* ===== FOTOS: la "capa de café" =====
+/* ===== FOTOS: un filtro de color cálido =====
    Las fotos sobreexpuestas se bajan de exposición, se tiñen con
    tono café/crema (multiply), sombras en petróleo (soft-light),
    grano y viñeta. Así las altas luces quemadas se vuelven
