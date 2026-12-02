@@ -259,12 +259,13 @@ describe("fotos y rendimiento", () => {
   });
 
   test("la página publicada pesa poco y no hace peticiones extra", async () => {
-    const html = await readFile(path.join(RAIZ, "dist/index.html"));
+    // se mide el código de la página, sin la lista de fotos (que crece con cada foto)
+    const html = (await readFile(path.join(RAIZ, "dist/index.html"), "utf8")).replace(/<script>window\.FOTOS=[\s\S]*?<\/script>/, "");
     const { gzipSync } = await import("node:zlib");
     assert.ok(gzipSync(html).length < 25 * 1024, `HTML+CSS+JS comprimido: ${gzipSync(html).length} bytes`);
     const { ctx, pagina, errores } = await abrir(navegador, srvDist.url);
-    const locales = await pagina.evaluate(() => performance.getEntriesByType("resource").map(r => r.name).filter(u => u.startsWith(location.origin)));
-    assert.deepEqual(locales, [], "CSS y JS van incrustados: ninguna petición antes de bajar");
+    const locales = await pagina.evaluate(() => performance.getEntriesByType("resource").map(r => r.name).filter(u => u.startsWith(location.origin) && !u.includes("/fotos/web/")));
+    assert.deepEqual(locales, [], "CSS y JS van incrustados: ninguna petición aparte de las fotos");
     await ctx.close();
     assert.deepEqual(errores, []);
   });
@@ -293,7 +294,12 @@ describe("fotos y rendimiento", () => {
 /* ---------------- casos especiales ---------------- */
 describe("casos especiales", () => {
   test("sin fotos todavía: muestra marcos de espera, sin errores", async () => {
-    const { ctx, pagina, errores } = await abrir(navegador, srvRaiz.url);
+    const ctx = await navegador.newContext();
+    const pagina = await ctx.newPage();
+    const errores = [];
+    pagina.on("pageerror", e => errores.push(e.message));
+    await pagina.route("**/fotos/fotos.js", r => r.fulfill({ contentType: "text/javascript", body: "window.FOTOS=[];" }));
+    await pagina.goto(srvRaiz.url);
     await recorrer(pagina);
     assert.equal(await pagina.locator("#galeriaGrid .foto--vacia").count(), 6);
     assert.equal(await pagina.locator("[data-foto].foto--vacia").count(), 9);
