@@ -68,6 +68,38 @@
   grid.addEventListener("click", abrirDesde);
   grid.addEventListener("keydown", abrirDesde);
 
+  /* galería recogida: solo las dos primeras filas, el resto detrás del botón "Ver todas las fotos".
+     Las fotos ocultas no se descargan hasta que se piden (carga diferida + display:none). */
+  const figuras = [...grid.children];
+  const caja = $("#galeriaMas"), verMas = $("#verMas"), verMasTexto = $("#verMasTexto"), nota = $("#galeriaNota");
+  let abierta = false;
+  function limitarGaleria() {
+    const columnas = getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+    const visibles = abierta ? figuras.length : columnas * 2;
+    const ocultas = Math.max(0, figuras.length - visibles);
+    figuras.forEach((f, i) => { f.hidden = i >= visibles; });
+    grid.classList.toggle("galeria--recogida", !abierta && ocultas > 0);
+    caja.hidden = !abierta && ocultas === 0;
+    verMasTexto.textContent = abierta ? "Ver menos fotos" : `Ver todas las fotos (${figuras.length})`;
+    nota.textContent = abierta ? "" : `Hay ${ocultas} fotos más de la mañana esperándote`;
+    verMas.setAttribute("aria-expanded", abierta);
+    verMas.classList.toggle("boton-ver-mas--abierto", abierta);
+  }
+  verMas.addEventListener("click", () => {
+    const antes = figuras.filter(f => !f.hidden).length;
+    abierta = !abierta;
+    limitarGaleria();
+    if (abierta) {
+      figuras.slice(antes).forEach((f, k) => f.style.setProperty("--retraso", (k % 4) * .08 + "s"));
+      figuras[antes]?.focus({ preventScroll: true });
+    } else {
+      $("#galeria").scrollIntoView({ behavior: reducido ? "auto" : "smooth" });
+    }
+  });
+  let tGaleria;
+  addEventListener("resize", () => { clearTimeout(tGaleria); tGaleria = setTimeout(limitarGaleria, 150); });
+  limitarGaleria();
+
   /* ================= VISOR ================= */
   const visor = $("#visor");
   const vImg = $("img", visor), vCap = $("figcaption", visor), vCont = $(".visor__contador", visor);
@@ -296,29 +328,107 @@
   $(".procesos__botones").addEventListener("click", e => { const b = e.target.closest("button"); if (b) elegirProceso(b.dataset.proceso); });
   elegirProceso("lavado");
 
-  /* ================= CALCULADORA ================= */
-  const ML_TAZA = 180;
-  let ratio = 15;
+  /* ================= RECETA PARA CASA =================
+     Tres preguntas (tazas, intensidad, método) → receta con cantidades, pasos y temporizador. */
+  const ML_TAZA = 180, G_CUCHARADA = 7;
+  const METODOS = {
+    prensa: { molienda: "Gruesa, como sal marina", segundos: 240, pasos: [
+      "Calienta el agua hasta que hierva y déjala reposar 30 segundos.",
+      "Pon el café molido en la prensa y vierte toda el agua.",
+      "Revuelve suave, tapa sin bajar el émbolo y espera 4 minutos.",
+      "Baja el émbolo despacio y sirve de inmediato."] },
+    filtro: { molienda: "Media, como azúcar", segundos: 180, pasos: [
+      "Moja el filtro con agua caliente y bota esa agua.",
+      "Pon el café y vierte solo un poco de agua para humedecerlo. Espera 30 segundos.",
+      "Vierte el resto del agua en círculos lentos, del centro hacia afuera.",
+      "En unos 3 minutos el café termina de pasar: sírvelo."] },
+    electrica: { molienda: "Media, como azúcar", segundos: 0, pasos: [
+      "Pon un filtro de papel en la cafetera y agrega el café molido.",
+      "Llena el depósito con la cantidad de agua de tu receta.",
+      "Enciéndela: ella se encarga del tiempo y la temperatura.",
+      "Sirve apenas termine; recalentado, el café pierde su aroma."] },
+  };
+  const receta = { tazas: 2, intensidad: 15, metodo: "filtro" };
   const TAZA_VAPOR = '<svg viewBox="0 0 48 48"><path class="vapor" d="M19 10c-2 3 2 5 0 8M26 8c-2 3 2 5 0 8"/><path d="M8 22h26v6a12 12 0 0 1-12 12h-2A12 12 0 0 1 8 28z"/><path d="M34 24h3a4.5 4.5 0 0 1 0 9h-4"/><path d="M5 43h34"/></svg>';
-  const tazasIn = $("#tazas"), dibujo = $("#tazasDibujo"), aguaEl = $("#agua"), gramosEl = $("#gramos");
-  const perfil = $(".calculadora__perfil");
-  function calcular() {
-    const n = +tazasIn.value, agua = n * ML_TAZA;
-    aguaEl.textContent = agua;
-    gramosEl.textContent = Math.round(agua / ratio);
-    tazasIn.setAttribute("aria-valuetext", `${n} ${n === 1 ? "taza" : "tazas"}`);
-    while (dibujo.children.length < n) dibujo.insertAdjacentHTML("beforeend", TAZA_VAPOR);
-    while (dibujo.children.length > n) dibujo.lastElementChild.remove();
+  const tazasEl = $("#tazas"), dibujo = $("#tazasDibujo");
+  // 3.5 → "3 ½", 0.5 → "½"
+  const fraccion = n => { const e = Math.floor(n); return n - e ? (e ? `${e} ½` : "½") : `${e}`; };
+
+  function pintarReceta() {
+    const { tazas, intensidad, metodo } = receta, m = METODOS[metodo];
+    const agua = tazas * ML_TAZA, gramos = Math.round(agua / intensidad);
+    tazasEl.textContent = tazas;
+    $$(".contador__boton").forEach(b => { b.disabled = (+b.dataset.cambio < 0 && tazas <= 1) || (+b.dataset.cambio > 0 && tazas >= 8); });
+    while (dibujo.children.length < tazas) dibujo.insertAdjacentHTML("beforeend", TAZA_VAPOR);
+    while (dibujo.children.length > tazas) dibujo.lastElementChild.remove();
+    $("#agua").textContent = agua;
+    $("#gramos").textContent = gramos;
+    $("#cucharadas").textContent = `unas ${fraccion(Math.max(.5, Math.round(gramos / G_CUCHARADA * 2) / 2))} cucharadas soperas rasas`;
+    $("#molienda").textContent = m.molienda;
+    $("#tiempo").textContent = m.segundos ? `${m.segundos / 60} minutos` : "lo marca la cafetera";
+    $("#pasos").innerHTML = m.pasos.map(p => `<li>${p}</li>`).join("");
+    reiniciarTemporizador();
   }
-  tazasIn.addEventListener("input", calcular);
-  perfil.addEventListener("click", e => {
-    const b = e.target.closest("button");
+  $(".contador").addEventListener("click", e => {
+    const b = e.target.closest("[data-cambio]");
     if (!b) return;
-    $$("button", perfil).forEach(x => x.setAttribute("aria-checked", x === b));
-    ratio = +b.dataset.ratio;
-    calcular();
+    receta.tazas = Math.min(8, Math.max(1, receta.tazas + +b.dataset.cambio));
+    pintarReceta();
   });
-  calcular();
+  $$(".receta .opciones").forEach(grupo => grupo.addEventListener("click", e => {
+    const b = e.target.closest("[data-valor]");
+    if (!b) return;
+    $$("[data-valor]", grupo).forEach(x => x.setAttribute("aria-checked", x === b));
+    const clave = grupo.dataset.grupo;
+    receta[clave] = clave === "intensidad" ? +b.dataset.valor : b.dataset.valor;
+    pintarReceta();
+  }));
+
+  /* temporizador con aro dorado */
+  const aro = $("#aro"), reloj = $("#reloj"), tIniciar = $("#tempIniciar"), tReiniciar = $("#tempReiniciar"), tAviso = $("#tempAviso");
+  const PERIMETRO = 2 * Math.PI * 52;
+  aro.style.strokeDasharray = PERIMETRO;
+  let restante = 0, total = 0, finEn = 0, intervalo = 0;
+  const formato = seg => { const s = Math.ceil(seg); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  function pintarReloj() {
+    reloj.textContent = formato(Math.max(0, restante));
+    aro.style.strokeDashoffset = total ? PERIMETRO * (1 - restante / total) : 0;
+  }
+  function detener() { clearInterval(intervalo); intervalo = 0; }
+  function reiniciarTemporizador() {
+    detener();
+    total = restante = METODOS[receta.metodo].segundos;
+    $("#temporizador").hidden = !total;
+    tIniciar.textContent = "Iniciar temporizador";
+    tReiniciar.hidden = true;
+    tAviso.textContent = "";
+    pintarReloj();
+  }
+  tIniciar.addEventListener("click", () => {
+    if (intervalo) { // pausar
+      detener();
+      restante = (finEn - Date.now()) / 1000;
+      tIniciar.textContent = "Continuar";
+      return;
+    }
+    if (restante <= 0) restante = total;
+    finEn = Date.now() + restante * 1000;
+    tIniciar.textContent = "Pausar";
+    tReiniciar.hidden = false;
+    tAviso.textContent = "";
+    intervalo = setInterval(() => {
+      restante = (finEn - Date.now()) / 1000;
+      if (restante <= 0) {
+        restante = 0; detener();
+        tIniciar.textContent = "Iniciar de nuevo";
+        tAviso.textContent = "¡Listo! Sirve y disfruta tu café.";
+        navigator.vibrate?.([200, 100, 200]);
+      }
+      pintarReloj();
+    }, 250);
+  });
+  tReiniciar.addEventListener("click", reiniciarTemporizador);
+  pintarReceta();
 
   /* ================= DESTELLOS DORADOS =================
      Un solo sprite pre-renderizado (en vez de un degradado por partícula y por frame),

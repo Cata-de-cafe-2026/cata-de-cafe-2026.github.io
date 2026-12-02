@@ -21,21 +21,31 @@ if (!existsSync(ORIG)) {
   process.exit(0);
 }
 
-// Orden: primero las fotos listadas en fotos/orden.txt (una por línea, sin extensión o con ella),
-// después el resto en orden alfabético (que en una cámara es el orden en que se tomaron).
+// fotos/orden.txt (una foto por línea, con o sin extensión; lo que va tras # se ignora):
+//   _DSC5725            → va en ese lugar
+//   _DSC5816 luz=1.3    → además se aclara un 30 % extra
+//   - _DSC5844          → no se publica
+// Las fotos no listadas van después, en orden alfabético (en una cámara, el orden en que se tomaron).
 const todos = (await readdir(ORIG)).filter(f => EXT.test(f))
   .sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
 const sinExt = f => f.replace(/\.[^.]+$/, "").toLowerCase();
 const ORDEN = path.join(RAIZ, "fotos/orden.txt");
-const preferidas = existsSync(ORDEN)
-  ? (await readFile(ORDEN, "utf8")).split("\n").map(l => l.replace(/#.*/, "").trim()).filter(Boolean).map(sinExt)
+const lineas = existsSync(ORDEN)
+  ? (await readFile(ORDEN, "utf8")).split("\n").map(l => l.replace(/#.*/, "").trim()).filter(Boolean)
   : [];
-const faltan = preferidas.filter(n => !todos.some(f => sinExt(f) === n));
+const excluidas = lineas.filter(l => l.startsWith("-")).map(l => sinExt(l.slice(1).trim()));
+const luz = {};
+const preferidas = lineas.filter(l => !l.startsWith("-")).map(l => {
+  const [nombre, ...opciones] = l.split(/\s+/);
+  for (const o of opciones) { const m = o.match(/^luz=([\d.]+)$/); if (m) luz[sinExt(nombre)] = +m[1]; }
+  return sinExt(nombre);
+});
+const faltan = [...preferidas, ...excluidas].filter(n => !todos.some(f => sinExt(f) === n));
 if (faltan.length) console.warn("Aviso: en fotos/orden.txt hay fotos que no existen:", faltan.join(", "));
 const archivos = [
   ...preferidas.map(n => todos.find(f => sinExt(f) === n)).filter(Boolean),
   ...todos.filter(f => !preferidas.includes(sinExt(f))),
-];
+].filter(f => !excluidas.includes(sinExt(f)));
 if (!archivos.length) {
   console.log("fotos/originales/ está vacía.");
   process.exit(0);
@@ -102,6 +112,11 @@ for (const [i, nombre] of archivos.entries()) {
   const { gamma } = corregirExposicion(data);
   const raw = { raw: { width: info.width, height: info.height, channels: 3 } };
   if (gamma < .7) await quitarRuidoDeColor(data, info, gamma); // al aclarar mucho aparece ruido de color
+  const extra = luz[sinExt(nombre)];
+  if (extra) { // luz extra pedida a mano: curva que aclara los medios tonos sin quemar los blancos
+    const curva = Uint8Array.from({ length: 256 }, (_, v) => Math.round(255 * Math.pow(v / 255, 1 / Math.max(.3, Math.min(3, extra)))));
+    for (let k = 0; k < data.length; k++) data[k] = curva[data[k]];
+  }
   let base = sharp(data, raw);
   if (gamma < .6) base = sharp(await base.median(3).raw().toBuffer(), raw);
 

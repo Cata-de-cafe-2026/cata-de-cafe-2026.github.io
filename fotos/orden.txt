@@ -14,8 +14,16 @@ _DSC5773
 _DSC5769
 
 # 7-8 · "El ritual de la cata"
-_DSC5816   # el expositor conversando con las mesas
+_DSC5816 luz=1.45   # el expositor conversando con las mesas (con luz extra)
 _DSC5783
 
 # 9 · pantalla completa · "Aromas, sabores y momentos especiales"
 _DSC5766
+
+# 10-11 · fotos pequeñas junto a "Compartir"
+_DSC5781
+_DSC5806
+
+# No se publican (las líneas que empiezan con -)
+- _DSC5838   # muy oscura
+- _DSC5844   # muy oscura

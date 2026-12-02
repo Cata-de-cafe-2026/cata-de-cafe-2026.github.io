@@ -77,7 +77,8 @@ describe("responsividad", () => {
         const textoPequeno = [...document.querySelectorAll("p, li, button, span, h1, h2, h3, figcaption, cite, a")]
           .filter(e => e.offsetParent && e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
           .filter(e => parseFloat(getComputedStyle(e).fontSize) < 11).map(e => e.className || e.tagName);
-        const objetivosPequenos = [...document.querySelectorAll(".nota, .procesos__botones button, .calculadora__perfil button, .tarjeta, .baja")]
+        const conGuiones = [...document.querySelectorAll("body *")].filter(e => getComputedStyle(e).hyphens === "auto").map(e => e.className || e.tagName);
+        const objetivosPequenos = [...document.querySelectorAll(".nota, .procesos__botones button, .opciones button, .contador__boton, .boton-oro, .boton-ver-mas, .tarjeta, .baja")]
           .filter(e => e.offsetParent).filter(e => { const b = e.getBoundingClientRect(); return b.height < 40 || b.width < 40; })
           .map(e => e.className);
         const adornos = [...document.querySelectorAll(".adorno")].map(e => e.getBoundingClientRect());
@@ -85,7 +86,7 @@ describe("responsividad", () => {
         const texto = s => { const r = document.createRange(); r.selectNodeContents(document.querySelector(s)); return r.getBoundingClientRect(); };
         const titulos = [".sobretitulo", ".presenta", ".titulo-cata", ".lema", ".portada__texto", ".dato-evento"].map(texto);
         return {
-          scroll: document.documentElement.scrollWidth, vw, fuera, textoPequeno, objetivosPequenos,
+          scroll: document.documentElement.scrollWidth, vw, fuera, textoPequeno, objetivosPequenos, conGuiones,
           adornoSobreTitulo: adornos.some(a => titulos.some(t => choca(a, t))),
           portadaVisible: caja(".titulo-cata__cafe").bottom <= innerHeight + 2 || innerHeight < 500,
           imagenesRotas: [...document.images].filter(i => i.getAttribute("src") && i.complete && i.naturalWidth === 0).map(i => i.src),
@@ -101,6 +102,7 @@ describe("responsividad", () => {
       assert.equal(r.scroll, r.vw, `hay desplazamiento horizontal (${r.scroll}px en ${r.vw}px)`);
       assert.deepEqual(r.fuera, [], "elementos que se salen de la pantalla");
       assert.deepEqual(r.textoPequeno, [], "texto demasiado pequeño");
+      assert.deepEqual(r.conGuiones, [], "hay palabras que se pueden cortar con guion");
       assert.deepEqual(r.objetivosPequenos, [], "botones demasiado pequeños para tocar");
       assert.equal(r.adornoSobreTitulo, false, "un adorno colgante tapa el título");
       assert.ok(r.portadaVisible, "el título 'café' no cabe en la primera pantalla");
@@ -113,7 +115,7 @@ describe("responsividad", () => {
 /* ---------------- interacciones ---------------- */
 describe("interacciones", () => {
   for (const [nombre, opciones] of [["escritorio", {}], ["celular", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
-    test(`tarjetas, rueda, procesos y calculadora (${nombre})`, async () => {
+    test(`tarjetas, rueda, procesos y receta para casa (${nombre})`, async () => {
       const { ctx, pagina, errores } = await abrir(navegador, srvFotos.url, opciones);
       const tocar = async sel => { const el = pagina.locator(sel).first(); await el.scrollIntoViewIfNeeded(); opciones.hasTouch ? await el.tap() : await el.click(); };
 
@@ -150,16 +152,39 @@ describe("interacciones", () => {
       assert.equal(await pagina.locator('[data-proceso="natural"]').getAttribute("aria-selected"), "true");
       assert.equal((await pagina.locator(".medidor__fila span:last-child").allTextContents()).join(), "Suave,Alto,Alto,Alto");
 
-      // calculadora
-      await pagina.locator("#tazas").fill("4");
+      // receta para casa: arranca con 2 tazas, equilibrado, filtro
+      assert.equal(await pagina.textContent("#gramos"), "24");
+      assert.equal(await pagina.textContent("#agua"), "360");
+      assert.match(await pagina.textContent("#cucharadas"), /3 ½ cucharadas/);
+      assert.equal(await pagina.locator("#pasos li").count(), 4);
+      assert.equal(await pagina.textContent("#reloj"), "3:00");
+      await tocar('[data-cambio="1"]'); await tocar('[data-cambio="1"]');
+      assert.equal(await pagina.textContent("#tazas"), "4");
       assert.equal(await pagina.textContent("#agua"), "720");
       assert.equal(await pagina.textContent("#gramos"), "48");
       assert.equal(await pagina.locator("#tazasDibujo svg").count(), 4);
-      await tocar('[data-ratio="13"]');
+      await tocar('[data-valor="13"]');
       assert.equal(await pagina.textContent("#gramos"), "55");
-      await pagina.locator("#tazas").fill("1");
-      assert.equal(await pagina.locator("#tazasDibujo svg").count(), 1);
+      for (let i = 0; i < 3; i++) await tocar('[data-cambio="-1"]');
+      assert.equal(await pagina.textContent("#tazas"), "1", "no baja de 1 taza");
+      assert.ok(await pagina.locator('[data-cambio="-1"]').isDisabled());
       assert.equal(await pagina.textContent("#gramos"), "14");
+      // método: la prensa cambia molienda, pasos y temporizador; la eléctrica no tiene temporizador
+      await tocar('[data-valor="prensa"]');
+      assert.match(await pagina.textContent("#molienda"), /Gruesa/);
+      assert.equal(await pagina.textContent("#reloj"), "4:00");
+      await tocar('[data-valor="electrica"]');
+      assert.ok(await pagina.isHidden("#temporizador"));
+      await tocar('[data-valor="filtro"]');
+      // temporizador: inicia, avanza, pausa y reinicia
+            await tocar("#tempIniciar");
+      assert.equal(await pagina.textContent("#tempIniciar"), "Pausar");
+      await pagina.waitForTimeout(1300);
+      assert.notEqual(await pagina.textContent("#reloj"), "3:00", "el reloj avanza");
+      await tocar("#tempIniciar");
+      assert.equal(await pagina.textContent("#tempIniciar"), "Continuar");
+      await tocar("#tempReiniciar");
+      assert.equal(await pagina.textContent("#reloj"), "3:00");
 
       await ctx.close();
       assert.deepEqual(errores, []);
@@ -186,6 +211,32 @@ describe("interacciones", () => {
     assert.equal(await cel.pagina.locator(".inclinable").count(), 0, "en pantallas táctiles no hay inclinación");
     await cel.ctx.close();
   });
+
+  for (const [nombre, opciones, columnas] of [["escritorio", {}, 4], ["celular", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 2]]) {
+    test(`galería: dos filas y botón "ver todas las fotos" (${nombre})`, async () => {
+      const { ctx, pagina, errores } = await abrir(navegador, srvFotos.url, opciones);
+      const visibles = () => pagina.locator("#galeriaGrid .foto:not([hidden])").count();
+      assert.equal(await visibles(), columnas * 2, "se ven solo dos filas");
+      const boton = pagina.locator("#verMas");
+      await boton.scrollIntoViewIfNeeded();
+      assert.ok(await boton.isVisible());
+      assert.match(await boton.textContent(), new RegExp(`Ver todas las fotos \\(${N_FOTOS}\\)`));
+      const caja = await boton.boundingBox();
+      assert.ok(caja.height >= 52 && caja.width >= 220, "el botón es grande y llamativo");
+      // las fotos ocultas no se descargan antes de tiempo
+      await pagina.waitForTimeout(500);
+      const ocultaCargada = await pagina.evaluate(() => [...document.querySelectorAll("#galeriaGrid .foto[hidden] img")].some(i => i.complete && i.naturalWidth));
+      assert.equal(ocultaCargada, false);
+      opciones.hasTouch ? await boton.tap() : await boton.click();
+      assert.equal(await visibles(), N_FOTOS);
+      assert.equal(await boton.getAttribute("aria-expanded"), "true");
+      assert.match(await boton.textContent(), /Ver menos/);
+      opciones.hasTouch ? await boton.tap() : await boton.click();
+      assert.equal(await visibles(), columnas * 2);
+      await ctx.close();
+      assert.deepEqual(errores, []);
+    });
+  }
 
   test("visor de fotos: abrir, navegar, teclado y cerrar", async () => {
     const { ctx, pagina, errores } = await abrir(navegador, srvFotos.url);
@@ -323,7 +374,7 @@ describe("casos especiales", () => {
     await pagina.goto(srvRaiz.url);
     await recorrer(pagina);
     assert.equal(await pagina.locator("#galeriaGrid .foto--vacia").count(), 6);
-    assert.equal(await pagina.locator("[data-foto].foto--vacia").count(), 9);
+    assert.equal(await pagina.locator("[data-foto].foto--vacia").count(), 11);
     // las fotos vacías no abren el visor
     await pagina.locator("#galeriaGrid .foto").first().click();
     assert.ok(await pagina.isHidden("#visor"));
