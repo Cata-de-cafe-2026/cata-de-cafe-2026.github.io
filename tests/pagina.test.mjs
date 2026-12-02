@@ -45,9 +45,9 @@ before(async () => {
   execFileSync("node", ["scripts/build.mjs"], { cwd: temporal, stdio: "pipe" });
 
   navegador = await chromium.launch();
-  srvDist = await servir(path.join(RAIZ, "dist"));
+  srvDist = await servir(path.join(RAIZ, "docs"));
   srvRaiz = await servir(RAIZ);
-  srvFotos = await servir(path.join(temporal, "dist"));
+  srvFotos = await servir(path.join(temporal, "docs"));
 });
 
 after(async () => {
@@ -166,6 +166,27 @@ describe("interacciones", () => {
     });
   }
 
+  test("diseño dinámico: barra de progreso e inclinación 3D (solo con mouse)", async () => {
+    const { ctx, pagina, errores } = await abrir(navegador, srvFotos.url);
+    await pagina.evaluate(() => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2));
+    await pagina.waitForTimeout(150);
+    const escala = await pagina.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector(".progreso")).transform).a);
+    assert.ok(escala > .4 && escala < .6, `la barra de progreso marca ${escala}`);
+    const foto = pagina.locator(".galeria .foto").first();
+    await foto.scrollIntoViewIfNeeded();
+    const b = await foto.boundingBox();
+    await pagina.mouse.move(b.x + b.width * .9, b.y + b.height * .1);
+    await pagina.waitForTimeout(100);
+    const ry = await foto.evaluate(el => parseFloat(el.style.getPropertyValue("--ry")));
+    assert.ok(ry > 2, "la foto se inclina hacia el mouse");
+    await ctx.close();
+    assert.deepEqual(errores, []);
+
+    const cel = await abrir(navegador, srvFotos.url, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    assert.equal(await cel.pagina.locator(".inclinable").count(), 0, "en pantallas táctiles no hay inclinación");
+    await cel.ctx.close();
+  });
+
   test("visor de fotos: abrir, navegar, teclado y cerrar", async () => {
     const { ctx, pagina, errores } = await abrir(navegador, srvFotos.url);
     const primera = pagina.locator("#galeriaGrid .foto").first();
@@ -260,7 +281,7 @@ describe("fotos y rendimiento", () => {
 
   test("la página publicada pesa poco y no hace peticiones extra", async () => {
     // se mide el código de la página, sin la lista de fotos (que crece con cada foto)
-    const html = (await readFile(path.join(RAIZ, "dist/index.html"), "utf8")).replace(/<script>window\.FOTOS=[\s\S]*?<\/script>/, "");
+    const html = (await readFile(path.join(RAIZ, "docs/index.html"), "utf8")).replace(/<script>window\.FOTOS=[\s\S]*?<\/script>/, "");
     const { gzipSync } = await import("node:zlib");
     assert.ok(gzipSync(html).length < 25 * 1024, `HTML+CSS+JS comprimido: ${gzipSync(html).length} bytes`);
     const { ctx, pagina, errores } = await abrir(navegador, srvDist.url);
@@ -362,7 +383,9 @@ describe("casos especiales", () => {
     assert.equal(r.botonesSinNombre, 0);
     assert.equal(r.h1, 1);
     assert.equal(r.idioma, "es");
-    const og = await pagina.request.get(new URL(r.ogImagen, srvFotos.url).href);
+    // la imagen para compartir apunta a la dirección pública; se comprueba que el archivo exista en la página publicada
+    assert.match(r.ogImagen, /^https:\/\/cata-de-cafe-2026\.github\.io\//);
+    const og = await pagina.request.get(new URL(new URL(r.ogImagen).pathname.slice(1), srvFotos.url).href);
     assert.equal(og.status(), 200, "falta la imagen para compartir (assets/og.jpg)");
     await ctx.close();
     assert.deepEqual(errores, []);

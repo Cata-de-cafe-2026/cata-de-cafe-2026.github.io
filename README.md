@@ -28,17 +28,20 @@ Para poner pies de foto, edita el campo `pie` en `fotos/fotos.js`. Se conserva a
 - Foto 9: pantalla completa.
 - Todas las fotos aparecen también en la galería.
 
-Para las fotos 4 y 9 usa fotos horizontales.
+Para elegir qué foto va en cada sección, edita `fotos/orden.txt`. Para las fotos 4 y 9 usa fotos horizontales.
 
 Las fotos no necesitan edición. La página les aplica un filtro de color cálido (baja la exposición y añade tono café, grano y viñeta) para que las sobreexpuestas se vean intencionales.
 
-## Publicar
-Sube el contenido de la carpeta **`dist/`** a GitHub Pages, Netlify, Vercel o cualquier hosting. Es una sola página con el CSS y el JS minificados e incrustados.
+## Publicación
+La página está publicada con GitHub Pages en **https://cata-de-cafe-2026.github.io/**.
+GitHub sirve la carpeta **`docs/`** de la rama principal. Para actualizar la página:
 
-Cuando tengas la dirección final, cambia `assets/og.jpg` en la etiqueta `og:image` de `index.html` por la URL completa (`https://…/assets/og.jpg`). Así WhatsApp mostrará la vista previa al compartir el enlace. Después vuelve a ejecutar `npm run build`.
+1. Haz los cambios (fotos, textos, estilos).
+2. `npm run build`: regenera `docs/`.
+3. Haz commit y push: GitHub actualiza la página en uno o dos minutos.
 
 ## Pruebas
-`npm test` compila la página y la prueba en Chromium:
+`npm test` compila la página (en `docs/`) y la prueba en Chromium:
 - **Responsividad:** 11 tamaños de pantalla, de celular de 320 px a monitor 2560, incluidos celular y tablet en horizontal. Revisa que no haya desplazamiento lateral, que nada se salga de la pantalla, que el texto sea legible, que los botones tengan buen tamaño para el dedo y que los adornos no tapen el título.
 - **Interacciones:** tarjetas, rueda de sabores (con mouse, toque y teclado), procesos, calculadora y visor de fotos (flechas, teclado, deslizar con el dedo y el foco dentro del visor).
 - **Fotos:** se procesan 12 fotos grandes de prueba. Se verifica que no se descarguen fotos innecesarias, que en celular solo baje la versión de 800 px y que una foto faltante muestre un aviso.

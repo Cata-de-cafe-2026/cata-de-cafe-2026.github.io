@@ -392,7 +392,7 @@ input[type=range] { width: min(100%, 420px); height: 32px; accent-color: var(--o
 .cierre__direccion { color: var(--oro); margin: 0; }
 
 /* ===== revelado al hacer scroll (solo si hay JS) ===== */
-.js .revelar { opacity: 0; translate: 0 34px; transition: opacity 1s var(--ease), translate 1s var(--ease); }
+.js .revelar { opacity: 0; translate: 0 34px; transition: opacity 1s var(--ease) var(--retraso, 0s), translate 1s var(--ease) var(--retraso, 0s); }
 .js .revelar.visible { opacity: 1; translate: none; }
 .portada .revelar { transition-duration: 1.4s; }
 
@@ -417,3 +417,39 @@ input[type=range] { width: min(100%, 420px); height: 32px; accent-color: var(--o
   #destellos, .marco, .colgantes, .indice, .baja, .visor { display: none !important; }
   .js .revelar { opacity: 1; translate: none; }
 }
+
+/* ===== diseño dinámico ===== */
+/* barra dorada de progreso */
+.progreso {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 70; pointer-events: none;
+  background: linear-gradient(90deg, var(--oro-oscuro), var(--oro-vivo));
+  transform-origin: left; transform: scaleX(0);
+  box-shadow: 0 0 12px rgba(242, 207, 134, .6);
+}
+/* inclinación 3D con el mouse (las variables las pone js/app.js) */
+.js .inclinable {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .5s var(--ease), box-shadow .5s,
+    opacity 1s var(--ease) var(--retraso, 0s), translate 1s var(--ease) var(--retraso, 0s);
+  will-change: transform;
+}
+.js .inclinable:hover { transition-duration: .12s, .5s, 1s, 1s; box-shadow: 0 40px 70px -24px rgba(0,0,0,.8); }
+.tarjeta.inclinable { transform-style: preserve-3d; }
+/* profundidad en la portada */
+.colgantes { translate: calc(var(--mx, 0) * -18px) calc(var(--my, 0) * -10px); transition: translate .6s var(--ease); }
+.titulo-cata__cafe { translate: calc(var(--mx, 0) * 14px) calc(var(--my, 0) * 8px); transition: translate .6s var(--ease); }
+.sobretitulo, .lema { translate: calc(var(--mx, 0) * 6px) 0; transition: translate .6s var(--ease); }
+/* vapor saliendo del café de la portada */
+.titulo-cata__cafe { position: relative; }
+.titulo-cata__cafe::before, .titulo-cata__cafe::after {
+  content: ""; position: absolute; left: 47%; top: -.18em; width: .07em; height: .4em; border-radius: 50%;
+  border-left: 2px solid rgba(255,255,255,.5); filter: blur(1px); opacity: 0;
+  animation: humo 4s ease-in-out infinite 2s;
+}
+.titulo-cata__cafe::after { left: 53%; animation-delay: 3.4s; }
+@keyframes humo {
+  0% { opacity: 0; transform: translateY(10px) scaleY(.6) skewX(0deg); }
+  30% { opacity: .9; }
+  100% { opacity: 0; transform: translateY(-26px) scaleY(1.2) skewX(12deg); }
+}
+@media (prefers-reduced-motion: reduce) { .titulo-cata__cafe::before, .titulo-cata__cafe::after { display: none; } }

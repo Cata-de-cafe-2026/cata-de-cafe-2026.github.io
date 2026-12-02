@@ -129,7 +129,50 @@
     for (const en of entradas) if (en.isIntersecting) { en.target.classList.add("visible"); obs.unobserve(en.target); }
   }, { threshold: .12, rootMargin: "0px 0px -40px 0px" });
   $$(".portada .revelar").forEach((el, i) => { el.style.transitionDelay = i * .12 + "s"; });
+  // en rejillas los elementos aparecen en cascada, no todos a la vez
+  $$(".tarjetas, .galeria, .tira-fotos, .par-fotos, .linea").forEach(grupo =>
+    [...grupo.children].forEach((el, i) => el.style.setProperty("--retraso", (i % 4) * .1 + "s")));
   $$(".revelar, .linea li").forEach(el => obs.observe(el));
+
+  /* barra dorada de progreso de lectura */
+  const progreso = document.createElement("div");
+  progreso.className = "progreso";
+  progreso.setAttribute("aria-hidden", "true");
+  document.body.append(progreso);
+  let progresoPendiente = false;
+  const pintarProgreso = () => {
+    progresoPendiente = false;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    progreso.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`;
+  };
+  addEventListener("scroll", () => { if (!progresoPendiente) { progresoPendiente = true; requestAnimationFrame(pintarProgreso); } }, { passive: true });
+  pintarProgreso();
+
+  /* movimiento con el mouse (solo en computador y si no se pidió menos movimiento):
+     las fotos y tarjetas se inclinan en 3D y la portada tiene profundidad */
+  if (!reducido && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    const inclinar = (el, e) => {
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      el.style.setProperty("--ry", (x * 8).toFixed(2) + "deg");
+      el.style.setProperty("--rx", (y * -8).toFixed(2) + "deg");
+    };
+    document.addEventListener("pointermove", e => {
+      const el = e.target.closest?.(".inclinable");
+      if (el) requestAnimationFrame(() => inclinar(el, e));
+    }, { passive: true });
+    document.addEventListener("pointerout", e => {
+      const el = e.target.closest?.(".inclinable");
+      if (el && !el.contains(e.relatedTarget)) { el.style.setProperty("--rx", "0deg"); el.style.setProperty("--ry", "0deg"); }
+    });
+    $$(".tira-fotos .foto, .par-fotos .foto, .galeria .foto, .tarjeta").forEach(el => el.classList.add("inclinable"));
+
+    const portada = $(".portada");
+    portada.addEventListener("pointermove", e => requestAnimationFrame(() => {
+      portada.style.setProperty("--mx", (e.clientX / innerWidth - .5).toFixed(3));
+      portada.style.setProperty("--my", (e.clientY / innerHeight - .5).toFixed(3));
+    }), { passive: true });
+  }
 
   /* índice lateral */
   const enlaces = $$(".indice a");
