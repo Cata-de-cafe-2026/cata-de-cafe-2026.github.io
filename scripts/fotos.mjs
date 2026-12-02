@@ -21,8 +21,21 @@ if (!existsSync(ORIG)) {
   process.exit(0);
 }
 
-const archivos = (await readdir(ORIG)).filter(f => EXT.test(f))
+// Orden: primero las fotos listadas en fotos/orden.txt (una por línea, sin extensión o con ella),
+// después el resto en orden alfabético (que en una cámara es el orden en que se tomaron).
+const todos = (await readdir(ORIG)).filter(f => EXT.test(f))
   .sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+const sinExt = f => f.replace(/\.[^.]+$/, "").toLowerCase();
+const ORDEN = path.join(RAIZ, "fotos/orden.txt");
+const preferidas = existsSync(ORDEN)
+  ? (await readFile(ORDEN, "utf8")).split("\n").map(l => l.replace(/#.*/, "").trim()).filter(Boolean).map(sinExt)
+  : [];
+const faltan = preferidas.filter(n => !todos.some(f => sinExt(f) === n));
+if (faltan.length) console.warn("Aviso: en fotos/orden.txt hay fotos que no existen:", faltan.join(", "));
+const archivos = [
+  ...preferidas.map(n => todos.find(f => sinExt(f) === n)).filter(Boolean),
+  ...todos.filter(f => !preferidas.includes(sinExt(f))),
+];
 if (!archivos.length) {
   console.log("fotos/originales/ está vacía.");
   process.exit(0);

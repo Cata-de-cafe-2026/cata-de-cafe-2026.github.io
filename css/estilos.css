@@ -285,6 +285,9 @@ main, header, footer { position: relative; z-index: 1; }
   max-width: 1180px; margin: 0 auto; padding: clamp(30px, 6vw, 60px) var(--gutter);
 }
 .par-fotos .foto { aspect-ratio: 3 / 4; }
+/* en fotos de evento la gente suele estar en la parte baja del cuadro: se encuadra hacia abajo */
+.par-fotos .foto img, .galeria .foto img { object-position: 50% 78%; }
+.tira-fotos--dos .foto img { object-position: 50% 70%; }
 .par-fotos__texto { text-align: center; font-size: 1.1rem; }
 @media (max-width: 860px) {
   .par-fotos { grid-template-columns: 1fr 1fr; }
